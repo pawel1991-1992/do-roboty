@@ -22,41 +22,76 @@ span{display:block;color:#111;background:#e1ff29;font-size:.88em;padding:0 .12em
 <main>
 <header aria-hidden="true"><i></i><i></i><i></i></header>
 <h1>Co chcesz<br>teraz robić?</h1>
-<div><section><button id="work">tak chcę pracować</button></section>
+<div><section><button id="work">Tak, chcę pracować</button></section>
 <button id="party">Chcę teraz chlać</button></div>
 </main>
 <h2 hidden tabindex="-1">DOOOBRAAA <span>TO PIJEEMY</span></h2>
 <script>
 const work=document.querySelector('#work'), party=document.querySelector('#party');
-function dodge(x,y){
-  const r=work.getBoundingClientRect(), p=party.getBoundingClientRect();
-  const slot=work.parentElement;
-  slot.style.width=r.width+'px';
-  slot.style.height=r.height+'px';
-  const choices=[];
-  for(const left of [10,innerWidth-r.width-12]){
-    for(const top of [10,innerHeight-r.height-12]){
-      if(left+r.width+6<p.left || left>p.right+6 || top+r.height+6<p.top || top>p.bottom+6)
-        choices.push({left,top,d:Math.hypot(left+r.width/2-x,top+r.height/2-y)});
-    }
-  }
-  const best=choices.sort((a,b)=>b.d-a.d)[0];
-  if(best) Object.assign(work.style,{position:'fixed',left:best.left+'px',top:best.top+'px'});
+const slot=work.parentElement;
+const gap=16, step=4;
+let frame=0, x, y, slide;
+function follow(px,py){
+  x=px; y=py;
+  if(!frame) frame=requestAnimationFrame(move);
 }
-document.addEventListener('pointermove',e=>{
-  if(work.offsetWidth===0)return;
-  const r=work.getBoundingClientRect(),x=e.clientX,y=e.clientY;
-  if(x>r.left-24 && x<r.right+24 && y>r.top-24 && y<r.bottom+24)dodge(x,y);
-});
-work.onpointerdown=e=>dodge(e.clientX,e.clientY);
+function move(){
+  frame=0;
+  if(!work.offsetWidth)return;
+  const r=work.getBoundingClientRect(), p=party.getBoundingClientRect();
+  const dx=Math.max(r.left-x,0,x-r.right),dy=Math.max(r.top-y,0,y-r.bottom);
+  if(Math.hypot(dx,dy)>=gap-0.05)return;
+  // Available travel before hitting the window or the other choice.
+  let left=r.left-6,right=innerWidth-r.right-8,up=r.top-6,down=innerHeight-r.bottom-8;
+  if(r.bottom>p.top-5 && r.top<p.bottom+5){
+    if(r.right<=p.left)right=Math.min(right,p.left-r.right-6);
+    if(r.left>=p.right)left=Math.min(left,r.left-p.right-6);
+  }
+  if(r.right>p.left-5 && r.left<p.right+5){
+    if(r.bottom<=p.top)down=Math.min(down,p.top-r.bottom-6);
+    if(r.top>=p.bottom)up=Math.min(up,r.top-p.bottom-6);
+  }
+  const gx=Math.sqrt(gap*gap-dy*dy),gy=Math.sqrt(gap*gap-dx*dx);
+  const routes=[
+    [1,0,x+gx-r.left,right],[-1,0,r.right-x+gx,left],
+    [0,1,y+gy-r.top,down],[0,-1,r.bottom-y+gy,up]
+  ];
+  // Take the shortest clear route, sliding along obstacles when necessary.
+  let path=routes.filter(a=>a[3]>=a[2]-0.01).sort((a,b)=>a[2]-b[2])[0];
+  if(path) slide=null;
+  else {
+    path=routes.find(a=>slide && a[0]===slide[0] && a[1]===slide[1] && a[3]>0.1)
+      || routes.sort((a,b)=>b[3]-a[3])[0];
+    slide=path;
+  }
+  const [vx,vy,need,room]=path;
+  const amount=Math.min(step,need,room);
+  if(amount<0.01)return;
+  if(!work.style.position){
+    slot.style.width=r.width+'px';
+    slot.style.height=r.height+'px';
+    work.style.position='fixed';
+  }
+  work.style.left=(r.left+vx*amount)+'px';
+  work.style.top=(r.top+vy*amount)+'px';
+  frame=requestAnimationFrame(move);
+}
+document.addEventListener('pointermove',e=>follow(e.clientX,e.clientY));
+work.onpointerdown=e=>follow(e.clientX,e.clientY);
 work.onclick=e=>{
   if(!e.detail){
     const r=work.getBoundingClientRect();
-    dodge(r.left+r.width/2,r.top+r.height/2);
+    follow(r.left+r.width/2,r.top+r.height/2);
   }
 };
-window.onresize=()=>{work.removeAttribute('style');work.parentElement.removeAttribute('style')};
+function stop(){cancelAnimationFrame(frame);frame=0}
+window.onresize=()=>{
+  stop();
+  work.removeAttribute('style');
+  slot.removeAttribute('style');
+};
 party.onclick=()=>{
+  stop();
   document.querySelector('main').hidden=true;
   const result=document.querySelector('h2');
   result.hidden=false;
