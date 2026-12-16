@@ -2,11 +2,66 @@
 <html lang="pl">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WEŹ SIĘ DO ROBOTY!</title>
+<title>Co chcesz teraz robić?</title>
 <style>
-body{margin:0;display:grid;place-items:center;min-height:100vh;min-height:100svh;background:#101010;color:#fff9ed}
-h1{margin:0;text-align:center;font:1000 min(20vw,30vh)/1 Arial,sans-serif;letter-spacing:-.06em;transform:rotate(-4deg);-webkit-text-stroke:.025em}
-span{font-size:.77em;display:block;color:#101010;background:#e1ff29;padding:0 .14em .04em .08em;margin-top:.04em}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;background:radial-gradient(#303030 1px,transparent 1.5px) 0 0/19px 19px,#101010;font-family:Arial,sans-serif;color:#131313}
+main{width:min(90vw,640px);background:#fff9ed;border:3px solid;border-radius:20px;box-shadow:7px 8px #e1ff29;text-align:center}
+header{background:#e1ff29;border-radius:17px 17px 0 0;border-bottom:3px solid;padding:14px 18px;display:flex;gap:7px}
+i{border:2px solid;border-radius:50%;width:13px;height:13px}
+i:first-child{background:#111}
+h1{font-size:clamp(34px,7vw,72px);line-height:.98;letter-spacing:-.06em;margin:.65em 0;font-weight:1000}
+div{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;padding:0 12px 36px}
+button{color:inherit;background:white;font:bold 17px Arial;border:2px solid;border-radius:12px;width:min(224px,75vw);height:56px;box-shadow:3px 4px;cursor:pointer;touch-action:manipulation}
+#party{background:#e1ff29}
+#party:hover{transform:translateY(-3px)}
+#work{z-index:2}
+h2{outline:none;font-size:min(12vw,30dvh);line-height:1.04;letter-spacing:-.06em;text-align:center;transform:rotate(-4deg);color:#fff9ed;margin:0;font-weight:1000}
+span{display:block;color:#111;background:#e1ff29;font-size:.88em;padding:0 .12em}
 </style>
-<h1>WEŹ SIĘ <span>DO ROBOTY!</span></h1>
+<main>
+<header aria-hidden="true"><i></i><i></i><i></i></header>
+<h1>Co chcesz<br>teraz robić?</h1>
+<div><section><button id="work">tak chcę pracować</button></section>
+<button id="party">Chcę teraz chlać</button></div>
+</main>
+<h2 hidden tabindex="-1">DOOOBRAAA <span>TO PIJEEMY</span></h2>
+<script>
+const work=document.querySelector('#work'), party=document.querySelector('#party');
+function dodge(x,y){
+  const r=work.getBoundingClientRect(), p=party.getBoundingClientRect();
+  const slot=work.parentElement;
+  slot.style.width=r.width+'px';
+  slot.style.height=r.height+'px';
+  const choices=[];
+  for(const left of [10,innerWidth-r.width-12]){
+    for(const top of [10,innerHeight-r.height-12]){
+      if(left+r.width+6<p.left || left>p.right+6 || top+r.height+6<p.top || top>p.bottom+6)
+        choices.push({left,top,d:Math.hypot(left+r.width/2-x,top+r.height/2-y)});
+    }
+  }
+  const best=choices.sort((a,b)=>b.d-a.d)[0];
+  if(best) Object.assign(work.style,{position:'fixed',left:best.left+'px',top:best.top+'px'});
+}
+document.addEventListener('pointermove',e=>{
+  if(work.offsetWidth===0)return;
+  const r=work.getBoundingClientRect(),x=e.clientX,y=e.clientY;
+  if(x>r.left-24 && x<r.right+24 && y>r.top-24 && y<r.bottom+24)dodge(x,y);
+});
+work.onpointerdown=e=>dodge(e.clientX,e.clientY);
+work.onclick=e=>{
+  if(!e.detail){
+    const r=work.getBoundingClientRect();
+    dodge(r.left+r.width/2,r.top+r.height/2);
+  }
+};
+window.onresize=()=>{work.removeAttribute('style');work.parentElement.removeAttribute('style')};
+party.onclick=()=>{
+  document.querySelector('main').hidden=true;
+  const result=document.querySelector('h2');
+  result.hidden=false;
+  result.focus({preventScroll:true});
+  document.title=result.textContent;
+};
+</script>
 </html>
