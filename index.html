@@ -15,7 +15,7 @@ div{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;padding:0 12px 3
 button{color:inherit;background:white;font:bold 17px Arial;border:2px solid;border-radius:12px;width:min(224px,75vw);height:56px;box-shadow:3px 4px;cursor:pointer;touch-action:manipulation}
 #party{background:#e1ff29}
 #party:hover{transform:translateY(-3px)}
-#work{z-index:2}
+#work{z-index:2;pointer-events:none;user-select:none}
 h2{outline:none;font-size:min(12vw,30dvh);line-height:1.04;letter-spacing:-.06em;text-align:center;transform:rotate(-4deg);color:#fff9ed;margin:0;font-weight:1000}
 span{display:block;color:#111;background:#e1ff29;font-size:.88em;padding:0 .12em}
 </style>
@@ -29,69 +29,57 @@ span{display:block;color:#111;background:#e1ff29;font-size:.88em;padding:0 .12em
 <script>
 const work=document.querySelector('#work'), party=document.querySelector('#party');
 const slot=work.parentElement;
-const gap=16, step=4;
-let frame=0, x, y, slide;
-function follow(px,py){
-  x=px; y=py;
-  if(!frame) frame=requestAnimationFrame(move);
-}
-function move(){
-  frame=0;
+const gap=16;
+function follow(x,y){
   if(!work.offsetWidth)return;
-  const r=work.getBoundingClientRect(), p=party.getBoundingClientRect();
-  const dx=Math.max(r.left-x,0,x-r.right),dy=Math.max(r.top-y,0,y-r.bottom);
-  if(Math.hypot(dx,dy)>=gap-0.05)return;
-  // Available travel before hitting the window or the other choice.
-  let left=r.left-6,right=innerWidth-r.right-8,up=r.top-6,down=innerHeight-r.bottom-8;
-  if(r.bottom>p.top-5 && r.top<p.bottom+5){
-    if(r.right<=p.left)right=Math.min(right,p.left-r.right-6);
-    if(r.left>=p.right)left=Math.min(left,r.left-p.right-6);
+  const r=work.getBoundingClientRect();
+  const {width:w,height:h}=r;
+  const distance=(l,t)=>Math.hypot(Math.max(l-x,0,x-l-w),Math.max(t-y,0,y-t-h));
+  if(distance(r.left,r.top)>=gap-0.02){
+    if(work.style.visibility==='hidden')work.style.visibility='visible';
+    return;
   }
-  if(r.right>p.left-5 && r.left<p.right+5){
-    if(r.bottom<=p.top)down=Math.min(down,p.top-r.bottom-6);
-    if(r.top>=p.bottom)up=Math.min(up,r.top-p.bottom-6);
+  const p=party.getBoundingClientRect();
+  const maxX=document.documentElement.clientWidth-w-7;
+  const maxY=innerHeight-h-8;
+  // Project onto the nearest safe position in the same pointer event.
+  const xs=[r.left,x+gap,x-w-gap,6,maxX,p.left-w-7,p.right+7];
+  const ys=[r.top,y+gap,y-h-gap,6,maxY,p.top-h-9,p.bottom+9];
+  let best=Infinity, target;
+  for(const l of xs)for(const t of ys){
+    if(l<6||t<6||l>maxX||t>maxY||distance(l,t)<gap-0.01)continue;
+    const overlaps=l+w>p.left-6 && l<p.right+6 && t+h>p.top-6 && t<p.bottom+6;
+    const cost=Math.hypot(l-r.left,t-r.top)+(overlaps?1e6:0);
+    if(cost<best){best=cost;target=[l,t]}
   }
-  const gx=Math.sqrt(gap*gap-dy*dy),gy=Math.sqrt(gap*gap-dx*dx);
-  const routes=[
-    [1,0,x+gx-r.left,right],[-1,0,r.right-x+gx,left],
-    [0,1,y+gy-r.top,down],[0,-1,r.bottom-y+gy,up]
-  ];
-  // Take the shortest clear route, sliding along obstacles when necessary.
-  let path=routes.filter(a=>a[3]>=a[2]-0.01).sort((a,b)=>a[2]-b[2])[0];
-  if(path) slide=null;
-  else {
-    path=routes.find(a=>slide && a[0]===slide[0] && a[1]===slide[1] && a[3]>0.1)
-      || routes.sort((a,b)=>b[3]-a[3])[0];
-    slide=path;
-  }
-  const [vx,vy,need,room]=path;
-  const amount=Math.min(step,need,room);
-  if(amount<0.01)return;
   if(!work.style.position){
-    slot.style.width=r.width+'px';
-    slot.style.height=r.height+'px';
+    slot.style.width=w+'px';
+    slot.style.height=h+'px';
     work.style.position='fixed';
   }
-  work.style.left=(r.left+vx*amount)+'px';
-  work.style.top=(r.top+vy*amount)+'px';
-  frame=requestAnimationFrame(move);
-}
-document.addEventListener('pointermove',e=>follow(e.clientX,e.clientY));
-work.onpointerdown=e=>follow(e.clientX,e.clientY);
-work.onclick=e=>{
-  if(!e.detail){
-    const r=work.getBoundingClientRect();
-    follow(r.left+r.width/2,r.top+r.height/2);
+  // In an exceptionally small viewport there may be no safe position.
+  work.style.visibility=target?'visible':'hidden';
+  if(target){
+    work.style.left=target[0]+'px';
+    work.style.top=target[1]+'px';
   }
+}
+function evade(e){follow(e.clientX,e.clientY)}
+for(const type of ['pointermove','pointerover','pointerdown','pointerup']){
+  window.addEventListener(type,evade,{capture:true,passive:true});
+}
+work.onclick=e=>{
+  e.preventDefault();
+  const r=work.getBoundingClientRect();
+  follow(r.left+r.width/2,r.top+r.height/2);
 };
-function stop(){cancelAnimationFrame(frame);frame=0}
 window.onresize=()=>{
-  stop();
+
   work.removeAttribute('style');
   slot.removeAttribute('style');
 };
 party.onclick=()=>{
-  stop();
+
   document.querySelector('main').hidden=true;
   const result=document.querySelector('h2');
   result.hidden=false;
